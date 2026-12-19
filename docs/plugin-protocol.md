@@ -24,7 +24,7 @@ The refresh form uses the same envelope and may include configuration and the la
 
 An optional `updates` array can expose multiple policy choices. Each entry has `scope`, `track`, and `version`, plus optional `source_url`, `explanation`, and `argv`. The parent result's `current_version` is the installed version shown in the terminal UI's `Current` column. For example, a Node plugin can report both the newest `24.x` release and the newest release overall. The terminal UI renders these entries as separate rows under the `Target` column rather than exposing the machine status string.
 
-`argv` is display-only. The host never executes it. Built-ins return `unknown` with an explanation when a newer release exists but the installation manager is not proven; they do not invent an update command.
+`argv` is display-only. The host never executes it. Built-ins inspect local package ownership records and documented tool-specific install locations before suggesting an update command. Package-managed results use the manager's candidate version. Ambiguous ownership, an unavailable candidate, or an unrecognized install method remains `unknown` without a guessed command.
 
 ## Result examples
 

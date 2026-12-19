@@ -57,7 +57,7 @@ curl -fsSL https://check-now.pages.dev/install.sh | sh
 Install or upgrade a pinned version and choose another prefix:
 
 ```sh
-curl -fsSL https://check-now.pages.dev/install.sh | sh -s -- --version 0.3.2 --prefix "$HOME/.local"
+curl -fsSL https://check-now.pages.dev/install.sh | sh -s -- --version 0.4.0 --prefix "$HOME/.local"
 ```
 
 Shell integration remains opt-in. The installer discovers a startup-file candidate for the selected shell and asks you to confirm it before editing. Zsh resolution uses Zsh startup configuration, including a custom `ZDOTDIR`; Bash, Fish, Ksh, and Dash use their shell-specific configuration paths and environment settings. The source installer also resolves PowerShell's `$PROFILE`. Answer `n` to enter another path. For unattended installs, pass `--rc-file PATH`; the supplied path is treated as your selection. If no path is confirmed, the binary is installed without hooks or completions, and the installer explains how to rerun setup.
@@ -155,7 +155,7 @@ All variables are optional. Invalid duration values fall back to their defaults 
 
 `install.sh` also reads the standard shell variables `SHELL`, `BASH_ENV`, and `ZDOTDIR` when detecting the profile to report or update. `HOME` is used by the shell and installer defaults. These are not check-now-specific configuration knobs.
 
-Built-in plugins query their official release sources at refresh time. Node prefers a proven `fnm` or `nvm` installation and queries that manager's remote catalog. Claude Code recognizes its native version-store layout and global npm ownership, displaying `claude update` or the documented npm command only when the installation manager is proven. Codex recognizes its standalone release-store layout, global npm ownership, and Homebrew ownership; standalone updates use the official installer command. Network or parsing failures produce `unknown`; they are never treated as `up_to_date`.
+Built-in plugins query official release sources at refresh time when they are not package-managed. A shared local detector checks executable ownership in dpkg/apt, RPM with dnf/yum, pacman, apk, snap, and Homebrew databases. Package-managed adapters use the manager's available candidate version and matching upgrade command; ambiguous ownership or an unavailable candidate remains `unknown`. Bun and Deno installed by their documented user installers use `bun upgrade` and `deno upgrade`. Node also recognizes `fnm` and `nvm`; Claude Code and Codex CLI retain their native and npm installation detection. Network or parsing failures produce `unknown`; they are never treated as `up_to_date`.
 
 When a checker can identify more than one useful target, `check-now shell` renders an aligned table with the tool name, current version, target version/track, safe update command, and source URL. For Node this can show both the newest release in the current major line and the newest release overall. A same-major target disappears as soon as the live current probe reaches it; a newer latest-major target remains informational. Shared name, current version, and source values are centered across grouped rows.
 

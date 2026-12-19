@@ -9,6 +9,7 @@ request=$(cat)
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 mode=$(printf '%s' "$request" | tr '\n' ' ' | sed -n 's/.*"mode"[[:space:]]*:[[:space:]]*"\([^" ]*\)".*/\1/p')
 . "$(dirname "$0")/health-check.sh"
+. "$(dirname "$0")/../manager-detection.sh"
 
 resolve_command() {
   command_path=$(command -v "$cmd" 2>/dev/null || true)
@@ -24,17 +25,25 @@ resolve_command() {
 
 detect_manager() {
   real_bin=$1
+  lookup_candidate=${2:-yes}
+  path_bin=$(command -v "$cmd" 2>/dev/null || true)
+  check_now_detect_manager "$path_bin" "$real_bin" 'claude' "$lookup_candidate"
+  manager=$CHECK_NOW_MANAGER
+  manager_target=$CHECK_NOW_CANDIDATE
+  manager_argv=$CHECK_NOW_ARGV
+  [ -n "$manager" ] && return 0
   manager=
+  manager_target=
+  manager_argv=
   case "$real_bin" in
-    "${CHECK_NOW_CLAUDE_HOME:-${HOME:-}/.local/share/claude}/versions/"*) manager=claude-native ;;
+    "${CHECK_NOW_CLAUDE_HOME:-${HOME:-}/.local/share/claude}/versions/"*) manager=claude-native; manager_argv='["claude","update"]' ;;
   esac
   if [ -z "$manager" ] && command -v npm >/dev/null 2>&1; then
     npm_root=$(npm root -g 2>/dev/null || true)
     case "$real_bin" in
-      "$npm_root/@anthropic-ai/claude-code/"*) manager=npm ;;
+      "$npm_root/@anthropic-ai/claude-code/"*) manager=npm; manager_argv='["npm","install","-g","@anthropic-ai/claude-code@latest"]' ;;
     esac
   fi
-  printf '%s\n' "$manager"
 }
 
 case "$mode" in
@@ -53,9 +62,9 @@ case "$mode" in
       version=$($cmd --version 2>/dev/null | head -n 1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)
       if [ -n "$version" ]; then
         real_bin=$(resolve_command || true)
-        manager=$(detect_manager "$real_bin")
+        detect_manager "$real_bin" no
         manager_field=
-        [ -n "$manager" ] && manager_field=',"manager":"'"$manager"'"'
+        [ -n "$manager" ] && [ "$manager" != ambiguous ] && manager_field=',"manager":"'"$manager"'"'
         printf '{"protocol":2,"id":"%s","status":"up_to_date","tool":"%s","installation_kind":"cli"%s,"current_version":"%s","checked_at":"%s"}\n' "$id" "$name" "$manager_field" "$version" "$now"
       else
         printf '{"protocol":2,"id":"%s","status":"unknown","tool":"%s","checked_at":"%s"}\n' "$id" "$name" "$now"
@@ -74,10 +83,12 @@ fi
 
 version=$($cmd --version 2>/dev/null | head -n 1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)
 real_bin=$(resolve_command || true)
-manager=$(detect_manager "$real_bin")
+detect_manager "$real_bin" yes
 release_url=${CHECK_NOW_CLAUDE_RELEASE_URL:-https://api.github.com/repos/anthropics/claude-code/releases/latest}
 target=${CHECK_NOW_CLAUDE_TARGET:-}
-if [ -z "$target" ] && command -v curl >/dev/null 2>&1; then
+package_managed=
+case "$manager" in apt|dnf|yum|pacman|apk|snap|homebrew|homebrew-cask) package_managed=yes; [ -n "$target" ] || target=$manager_target ;; esac
+if [ -z "$target" ] && [ -z "$package_managed" ] && command -v curl >/dev/null 2>&1; then
   release=$(curl -fsSL --max-time 5 "$release_url" 2>/dev/null || true)
   target=$(printf '%s' "$release" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\([0-9][0-9.]*\)".*/\1/p' | head -n 1)
 fi
@@ -96,11 +107,16 @@ is_newer() {
 }
 
 if [ -z "$version" ] || [ -z "$target" ]; then
-  printf '{"protocol":2,"id":"%s","status":"unknown","tool":"%s","checked_at":"%s","source_url":"%s","explanation":"Could not determine installed or latest release version"}\n' "$id" "$name" "$now" "$source"
+  if [ "$package_managed" = yes ]; then
+    printf '{"protocol":2,"id":"%s","status":"unknown","tool":"%s","manager":"%s","checked_at":"%s","source_url":"%s","explanation":"Could not determine the package manager candidate version"}\n' "$id" "$name" "$manager" "$now" "$source"
+  else
+    printf '{"protocol":2,"id":"%s","status":"unknown","tool":"%s","checked_at":"%s","source_url":"%s","explanation":"Could not determine installed or latest release version"}\n' "$id" "$name" "$now" "$source"
+  fi
 elif is_newer "$version" "$target"; then
   case "$manager" in
     claude-native) printf '{"protocol":2,"id":"%s","status":"update_available","tool":"%s","installation_kind":"cli","manager":"claude-native","current_version":"%s","target_version":"%s","argv":["claude","update"],"checked_at":"%s","source_url":"%s"}\n' "$id" "$name" "$version" "$target" "$now" "$source" ;;
     npm) printf '{"protocol":2,"id":"%s","status":"update_available","tool":"%s","installation_kind":"cli","manager":"npm","current_version":"%s","target_version":"%s","argv":["npm","install","-g","@anthropic-ai/claude-code@latest"],"checked_at":"%s","source_url":"%s"}\n' "$id" "$name" "$version" "$target" "$now" "$source" ;;
+    apt|dnf|yum|pacman|apk|snap|homebrew|homebrew-cask) printf '{"protocol":2,"id":"%s","status":"update_available","tool":"%s","installation_kind":"cli","manager":"%s","current_version":"%s","target_version":"%s","argv":%s,"checked_at":"%s","source_url":"%s"}\n' "$id" "$name" "$manager" "$version" "$target" "$manager_argv" "$now" "$source" ;;
     *) printf '{"protocol":2,"id":"%s","status":"unknown","tool":"%s","installation_kind":"cli","current_version":"%s","target_version":"%s","checked_at":"%s","source_url":"%s","explanation":"A newer official release exists, but the installation manager is not proven"}\n' "$id" "$name" "$version" "$target" "$now" "$source" ;;
   esac
 else

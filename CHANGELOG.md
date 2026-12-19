@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Detect package-manager ownership and available versions across built-in adapters, with safe manager-specific update guidance and documented Bun/Deno manual-install commands.
+
 ## [0.3.2] - 2026-11-13
 
 ### Fixed

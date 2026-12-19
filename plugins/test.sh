@@ -2,6 +2,7 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+"$root/manager-detection-test.sh"
 fake=$(mktemp -d)
 trap 'rm -rf "$fake"' EXIT HUP INT TERM
 

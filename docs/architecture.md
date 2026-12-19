@@ -16,5 +16,5 @@ The host never evaluates shell output, downloads plugins, installs tools, or exe
 
 ## Installation layout
 
-The source layout is `plugins/<id>/plugin.sh`. Builds copy the complete plugin directories to `dist/plugins`; installation copies them to `$CHECK_NOW_PREFIX/share/check-now/plugins`. This preserves each plugin's README, AGENTS.md, and offline `test.sh` alongside its executable.
+The source layout is `plugins/<id>/plugin.sh`. Builds copy the complete `plugins` tree to `dist/plugins`; installation copies it to `$CHECK_NOW_PREFIX/share/check-now/plugins`. Built-in adapters source the bundled `plugins/manager-detection.sh` helper for local package ownership checks. Custom plugins remain independent executables and do not depend on this helper.
 
