@@ -100,6 +100,7 @@ FAKE_MANAGER=ambiguous FAKE_OWNER_NAME=bun FAKE_OWNER_PATH="$owner_path" PATH="$
 manual_home="$tmp/manual"
 mkdir -p "$manual_home/.bun/bin" "$manual_home/.deno/bin"
 touch "$manual_home/.bun/bin/bun" "$manual_home/.deno/bin/deno"
+chmod 755 "$manual_home/.bun/bin/bun" "$manual_home/.deno/bin/deno"
 FAKE_MANAGER=none PATH="$manual_home/.bun/bin:$tmp:$PATH" check_now_detect_for_tool bun bun bun no
 [ "$CHECK_NOW_MANAGER" = bun-install ] && [ "$CHECK_NOW_ARGV" = '["bun","upgrade"]' ] || { echo "Bun manual install was not recognized" >&2; exit 1; }
 FAKE_MANAGER=none PATH="$manual_home/.deno/bin:$tmp:$PATH" check_now_detect_for_tool deno deno deno no
